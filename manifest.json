@@ -1,0 +1,17 @@
+{
+  "name": "Gin Rummy Scorer",
+  "short_name": "Gin Rummy",
+  "description": "Score gin rummy with jokers from ace to ace, and save games to finish later.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#165a39",
+  "theme_color": "#165a39",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
