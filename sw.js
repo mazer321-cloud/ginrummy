@@ -1,6 +1,6 @@
 // Gin Rummy Scorer service worker.
 // Bump VERSION whenever you upload changes; phones pick up the new version next time the app opens.
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 const CACHE = 'gin-rummy-' + VERSION;
 const CORE = ['./', 'index.html', 'manifest.json', 'icon-192.png', 'icon-512.png', 'icon-maskable.png', 'apple-touch-icon.png'];
 
