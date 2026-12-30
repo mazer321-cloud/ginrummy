@@ -23,7 +23,11 @@ header h1{font-size:18px;font-weight:600}
 .big{font-size:clamp(50px,16vw,76px);font-weight:800;line-height:1.05;font-variant-numeric:tabular-nums}
 .sub{font-size:17px}
 svg{display:block;width:100%;height:auto;margin:14px 0 4px}
-#lap{transition:stroke-dasharray .9s ease}
+#car{transform-box:fill-box;transform-origin:center}
+#car.idle{animation:pulse 1.8s ease-in-out infinite}@keyframes pulse{50%{transform:scale(1.22)}}
+button{transition:transform .12s}button:active{transform:scale(.96)}
+#list li.new{animation:drop .6s cubic-bezier(.2,.8,.3,1)}@keyframes drop{from{opacity:0;transform:translateX(-60px)}}
+.fl{position:fixed;top:-24px;z-index:9;pointer-events:none;background:conic-gradient(#141416 25%,#fff 0 50%,#141416 0 75%,#fff 0);animation:fall linear forwards}@keyframes fall{to{transform:translate(var(--x),110vh) rotate(var(--r))}}
 .facts{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .facts b{display:block;font-size:20px;line-height:1.2;font-variant-numeric:tabular-nums}
 .facts button{border:2px solid #fff;font-weight:600}
@@ -102,28 +106,48 @@ const dec=t=>JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(t.replace(
 const isDay=d=>typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d);
 const VIEW=location.hash.startsWith('#v=');let shared=null;
 if(VIEW)try{const o=dec(location.hash.slice(3));if(Number.isSafeInteger(o.t)&&o.t>0&&isDay(o.d)&&Array.isArray(o.p)&&o.p.every(x=>Number.isSafeInteger(x[0])&&x[0]>0&&isDay(x[1])))shared=o}catch(e){}
-addEventListener('hashchange',()=>location.reload());
+addEventListener('hashchange',()=>{if(location.hash.startsWith('#v='))location.reload();else if(location.hash==='#log')toLog()});
+const toLog=()=>{history.replaceState(null,'',location.pathname);$('ft').scrollIntoView({block:'start'});$('amt').focus({preventScroll:true})};
 let who='',db=null,total=null,pays=null,edit=null,gone=null,dayTouched=false,monTouched=false,busy=false;
 let sq='';for(let i=0;i<8;i++)sq+=`<rect x="${146+(i%2)*4}" y="${161+(i>>1)*5.5}" width="4" height="5.5" fill="${((i%2)+(i>>1))%2?'#fff':'#141416'}"/>`;$('flag').innerHTML=sq;
 const say=t=>{$('msg').textContent=t};
 const sum=()=>pays.reduce((a,p)=>a+p.amount,0);
+// The car, white line and figures all move together from what is on screen to the new values.
+const calm=matchMedia('(prefers-reduced-motion:reduce)');
+let now=null,raf=0,won=false,seen=null;
+const paint=v=>{const L=$('lap').getTotalLength(),pt=$('lap').getPointAtLength(L*v.f);
+  $('lap').setAttribute('stroke-dasharray',v.f*100+' 200');$('car').setAttribute('cx',pt.x);$('car').setAttribute('cy',pt.y);
+  $('left').textContent=gbp(Math.round(v.left));$('paid').textContent=gbp(Math.round(v.paid));$('pct').textContent=Math.floor(v.f*100+1e-9)+'%';now=v};
+function drive(to){
+  cancelAnimationFrame(raf);$('car').classList.remove('idle');
+  const from=now||{f:0,left:total,paid:0},end=()=>{paint(to);$('car').classList.toggle('idle',to.f<1)};
+  if(calm.matches||document.hidden||(from.f===to.f&&from.left===to.left&&from.paid===to.paid))return end();
+  const ms=900+1500*Math.abs(to.f-from.f);let t0=0;
+  const step=t=>{t0||=t;const k=Math.min(1,(t-t0)/ms),e=k<.5?4*k**3:1-(2-2*k)**3/2,m=n=>from[n]+(to[n]-from[n])*e;
+    if(k===1)return end();paint({f:m('f'),left:m('left'),paid:m('paid')});raf=requestAnimationFrame(step)};
+  raf=requestAnimationFrame(step);
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&total!==null&&pays)draw()});
+function party(){if(calm.matches||document.hidden)return;
+  for(let i=0;i<46;i++){const d=document.createElement('i'),z=10+Math.random()*14;d.className='fl';
+    d.style.cssText=`left:${Math.random()*100}%;width:${z}px;height:${z}px;--x:${Math.random()*120-60}px;--r:${Math.random()*1080-540}deg;animation-duration:${2+Math.random()*2}s;animation-delay:${1+Math.random()*1.4}s`;
+    d.onanimationend=()=>d.remove();document.body.append(d)}}
 function draw(){
   if(total===null||!pays)return;
   const paid=sum(),left=total-paid,f=total?Math.min(1,paid/total):0;
-  $('left').textContent=gbp(Math.max(0,left));
   $('who').textContent=who?'F1 money owed to '+who:'F1 payback';
   $('state').textContent=!total?'Add who you owe and how much to start':left>0?'left to pay':left===0?'All paid off. Chequered flag!':'All paid, and '+gbp(-left)+' over';
-  $('paid').textContent=gbp(paid);$('total').textContent=gbp(total);$('pct').textContent=Math.floor(f*100)+'%';
-  $('lap').setAttribute('stroke-dasharray',f*100+' 200');
+  $('total').textContent=gbp(total);
   if(!VIEW)caches?.open('payback-state').then(c=>c.put('state',new Response(JSON.stringify({left,who,month:today().slice(0,7),pays:pays.map(p=>[p.amount,p.date])})))).catch(()=>{});
-  const L=$('lap').getTotalLength(),pt=$('lap').getPointAtLength(L*f);$('car').setAttribute('cx',pt.x);$('car').setAttribute('cy',pt.y);
+  drive({f,left:Math.max(0,left),paid});if(total&&left<=0&&!won)party();won=!!total&&left<=0;
   const asc=[...pays].sort((a,b)=>a.date.localeCompare(b.date)||(a.at||0)-(b.at||0));let run=total;
   const ul=$('list');ul.textContent='';
   for(const p of asc){run-=p.amount;const li=document.createElement('li');
     const el=(t,x,c)=>{const e=document.createElement(t);e.textContent=x;if(c)e.className=c;return e};
     const act=el('div','','act');
     if(!VIEW)for(const [n,fn] of [['Edit',()=>startEdit(p)],['Delete',()=>del(p)]]){const b=el('button',n);b.type='button';b.setAttribute('aria-label',n+' payment of '+gbp(p.amount));b.onclick=fn;act.append(b)}
-    li.append(el('b',gbp(p.amount)),el('span',nice(p.date),'r'),el('span',p.note||''),el('span',gbp(Math.max(0,run))+' left','r'),act);ul.prepend(li)}
+    li.append(el('b',gbp(p.amount)),el('span',nice(p.date),'r'),el('span',p.note||''),el('span',gbp(Math.max(0,run))+' left','r'),act);if(seen&&!seen.has(p.id))li.className='new';ul.prepend(li)}
+  seen=new Set(asc.map(p=>p.id));
   if(!asc.length){const li=document.createElement('li');li.textContent='No payments yet. Add your first one above.';ul.append(li)}
   if(!monTouched&&asc.length)$('mon').value=(asc.at(-1).amount/100).toFixed(2);
   $('share').hidden=VIEW||!total;$('plan').hidden=VIEW||left<=0;if(!VIEW&&!total&&$('tf').hidden)$('tf').hidden=false;plan();$('save').disabled=busy;
@@ -147,7 +171,7 @@ $('pf').onsubmit=async e=>{e.preventDefault();const a=pence($('amt').value);
   if(!$('day').value){say('Pick the date you paid.');return}
   const old=pays.find(p=>p.id===edit),id=edit||'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
   const rec={amount:a,date:$('day').value,note:$('note').value.trim(),at:old?.at||Date.now()};
-  if(await run(()=>db.doc('payments/'+id).set(rec),edit?'Changes saved.':gbp(a)+' payment added.')){reset();gone=null;$('undo').hidden=true}};
+  if(await run(()=>db.doc('payments/'+id).set(rec),edit?'Changes saved.':gbp(a)+' payment added.')){const add=!edit;reset();gone=null;$('undo').hidden=true;if(add){$('amt').blur();scrollTo({top:0,behavior:calm.matches?'auto':'smooth'})}}};
 $('cancel').onclick=()=>{reset();say('')};
 $('day').oninput=()=>{dayTouched=true};$('mon').oninput=()=>{monTouched=true;plan()};
 const showT=v=>{$('tf').hidden=!v};
@@ -211,6 +235,8 @@ $('ron').onclick=async()=>{$('rmsg').textContent='';$('ron').disabled=true;
   finally{$('ron').disabled=false;remind()}};
 $('rcopy').onclick=async()=>{try{await navigator.clipboard.writeText(getCode());$('rmsg').textContent='Setup code copied.'}catch(e){$('rmsg').textContent='Could not copy. Try again.'}};
 $('roff').onclick=async()=>{try{await (await (await navigator.serviceWorker.ready).pushManager.getSubscription())?.unsubscribe();localStorage.removeItem(PK);$('rmsg').textContent='Reminders are off.'}catch(e){$('rmsg').textContent='Could not turn them off. Try again.'}remind()};
+if(location.hash==='#log')toLog();
+navigator.serviceWorker?.addEventListener('message',e=>{if(e.data==='log')toLog()});
 if(!VIEW){remind();document.addEventListener('visibilitychange',()=>{if(!document.hidden)remind()})}
 }
 </script></body></html>
