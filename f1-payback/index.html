@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en-GB"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png"><meta name="theme-color" content="#c8101b"><meta name="robots" content="noindex"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="F1 payback"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>F1 payback</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#141416);--ink:light-dark(#141416,#f6f6f6);--soft:light-dark(#5c5c63,#b0b0b8);--line:light-dark(#d9d9de,#38383e);--field:light-dark(#f3f3f5,#212125);--red:#c8101b;--redink:light-dark(#b80d18,#ff7a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Saira,system-ui,sans-serif;overflow-x:clip}
+.in{max-width:620px;margin:auto;padding:0 20px}
+h1,h2,p{margin:0}h2{font-size:22px;font-weight:800;line-height:1.2;margin-bottom:14px}
+button,input{font:inherit;color:inherit;min-height:46px;border-radius:8px}
+button{cursor:pointer;border:0;background:none;padding:0 12px}
+:focus-visible{outline:3px solid #2f7bff;outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{background:var(--red);color:#fff;padding:calc(22px + env(safe-area-inset-top)) 0 20px}
+header h1{font-size:18px;font-weight:600}
+.big{font-size:clamp(50px,16vw,76px);font-weight:800;line-height:1.05;font-variant-numeric:tabular-nums}
+.sub{font-size:17px}
+svg{display:block;width:100%;height:auto;margin:14px 0 4px}
+#lap{transition:stroke-dasharray .9s ease}
+.facts{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.facts b{display:block;font-size:20px;line-height:1.2;font-variant-numeric:tabular-nums}
+.facts button{border:2px solid #fff;font-weight:600}
+</style>
+<header><div class="in">
+<h1 id="who">F1 payback</h1>
+<p class="big" id="left">£–</p><p class="sub" id="state">Loading your payments…</p>
+<svg viewBox="0 0 360 200" role="img" aria-label="Circuit showing how much is paid">
+<path d="M150 172H252C306 172 334 150 334 116C334 80 302 86 286 64C264 32 234 22 204 44C180 62 164 62 140 40C112 16 58 18 38 60C18 104 28 172 72 172Z" fill="none" stroke="#141416" stroke-width="22" stroke-linejoin="round"/>
+<path id="lap" pathLength="100" stroke-dasharray="0 200" d="M150 172H252C306 172 334 150 334 116C334 80 302 86 286 64C264 32 234 22 204 44C180 62 164 62 140 40C112 16 58 18 38 60C18 104 28 172 72 172Z" fill="none" stroke="#fff" stroke-width="10"/>
+<g id="flag"></g><circle id="car" r="10" fill="#ffd400" stroke="#141416" stroke-width="4" cx="150" cy="172"/>
+<text id="pct" x="180" y="116" text-anchor="middle" fill="#fff" font-size="40" font-weight="800">0%</text>
+<text x="180" y="138" text-anchor="middle" fill="#fff" font-size="16">paid</text></svg>
+<div class="facts"><span><b id="paid">£–</b>paid so far</span><span><b id="total">£–</b>total owed</span><button id="edTotal" type="button">Edit details</button></div>
+<form id="tf" hidden novalidate><label style="color:#fff">Who do you owe?<input id="newWho" autocomplete="off" maxlength="40" style="background:#fff;color:#141416"></label><label style="color:#fff;margin-top:10px">Total owed (£)<input id="newTotal" inputmode="decimal" autocomplete="off" placeholder="0.00" style="background:#fff;color:#141416"></label><button class="go" style="background:#141416;margin-top:12px">Save details</button></form>
+</div></header>
+<style>
+section{padding:28px 0 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+label{display:block;font-size:15px;color:var(--soft)}
+label input{display:block;width:100%;margin-top:4px;background:var(--field);color:var(--ink);border:1px solid var(--line);padding:0 12px;font-size:17px;appearance:none}
+.wide{grid-column:1/-1}
+.go{background:var(--red);color:#fff;font-weight:800;font-size:18px;min-height:52px;width:100%}
+.go:disabled{opacity:.5}
+#msg{min-height:24px;margin-top:8px;color:var(--redink);font-weight:600}
+</style>
+<main class="in">
+<section><h2 id="ft">Log a payment</h2>
+<form id="pf" class="grid" novalidate>
+<label>Amount (£)<input id="amt" inputmode="decimal" autocomplete="off" placeholder="0.00"></label>
+<label>Date<input id="day" type="date"></label>
+<label class="wide">Note (optional)<input id="note" autocomplete="off" maxlength="80" placeholder="Bank transfer, cash…"></label>
+<button class="go wide" id="save" disabled>Add payment</button>
+<button class="wide" id="cancel" type="button" hidden>Cancel edit</button>
+</form><p id="msg" role="status"></p><button id="undo" type="button" hidden style="border:1px solid var(--line);font-weight:600">Undo delete</button></section>
+<style>
+ul{list-style:none;margin:0;padding:0}
+li{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:14px 0 6px;border-top:1px solid var(--line)}
+li b{font-size:20px;font-variant-numeric:tabular-nums}
+li span{color:var(--soft);font-size:15px;overflow-wrap:anywhere}
+li .r{text-align:right}
+li .act{grid-column:1/-1;margin-left:-12px}li button{font-size:15px;font-weight:600;color:var(--redink);min-height:44px}
+</style>
+<section><h2>Payments</h2><ul id="list"></ul></section>
+<section id="plan"><h2>When will it be cleared?</h2>
+<label>If I pay this much each month (£)<input id="mon" inputmode="decimal" autocomplete="off"></label>
+<p id="when" style="margin-top:10px;font-size:18px"></p></section>
+<section style="padding-bottom:calc(48px + env(safe-area-inset-bottom))"><h2>Backup</h2><p style="color:var(--soft)">Payments are stored only on this phone. Save a copy now and then.</p>
+<div style="display:flex;gap:12px;margin-top:12px"><button id="bk" type="button" style="flex:1;border:1px solid var(--line);font-weight:600">Save backup</button><button id="rs" type="button" style="flex:1;border:1px solid var(--line);font-weight:600">Restore</button></div><input id="file" type="file" accept="application/json,.json" aria-label="Backup file" hidden><p id="bmsg" role="status" style="margin-top:8px"></p></section>
+</main>
+<script type="module">
+{
+const $=i=>document.getElementById(i),gbp=p=>new Intl.NumberFormat('en-GB',{style:'currency',currency:'GBP'}).format(p/100);
+const today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
+const nice=s=>{const [y,m,d]=String(s).split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})};
+const pence=s=>{const t=String(s).replace(/[£,\s]/g,'');return /^\d+(\.\d{1,2})?$/.test(t)?Math.round(+t*100):NaN};
+const KEY='f1-payback-v1',subs=[];
+const read=()=>JSON.parse(localStorage.getItem(KEY)||'{}');
+const fire=()=>subs.forEach(f=>f());
+const write=o=>{localStorage.setItem(KEY,JSON.stringify(o));fire()};
+const snap=(o,k)=>({exists:k in o,id:k.split('/')[1],data:()=>o[k]});
+const store={doc:k=>({set:async v=>{const o=read();o[k]=v;write(o)},delete:async()=>{const o=read();delete o[k];write(o)},onSnapshot(c){const f=()=>c(snap(read(),k));subs.push(f);f()}}),
+collection:n=>({onSnapshot(c){const f=()=>{const o=read();c({docs:Object.keys(o).filter(k=>k.startsWith(n+'/')).map(k=>snap(o,k))})};subs.push(f);f()}})};
+addEventListener('storage',e=>{if(e.key===KEY)fire()});
+let who='',db=null,total=null,pays=null,edit=null,gone=null,dayTouched=false,monTouched=false,busy=false;
+let sq='';for(let i=0;i<8;i++)sq+=`<rect x="${146+(i%2)*4}" y="${161+(i>>1)*5.5}" width="4" height="5.5" fill="${((i%2)+(i>>1))%2?'#fff':'#141416'}"/>`;$('flag').innerHTML=sq;
+const say=t=>{$('msg').textContent=t};
+const sum=()=>pays.reduce((a,p)=>a+p.amount,0);
+function draw(){
+  if(total===null||!pays)return;
+  const paid=sum(),left=total-paid,f=total?Math.min(1,paid/total):0;
+  $('left').textContent=gbp(Math.max(0,left));
+  $('who').textContent=who?'F1 money owed to '+who:'F1 payback';
+  $('state').textContent=!total?'Add who you owe and how much to start':left>0?'left to pay':left===0?'All paid off. Chequered flag!':'All paid, and '+gbp(-left)+' over';
+  $('paid').textContent=gbp(paid);$('total').textContent=gbp(total);$('pct').textContent=Math.floor(f*100)+'%';
+  $('lap').setAttribute('stroke-dasharray',f*100+' 200');
+  const L=$('lap').getTotalLength(),pt=$('lap').getPointAtLength(L*f);$('car').setAttribute('cx',pt.x);$('car').setAttribute('cy',pt.y);
+  const asc=[...pays].sort((a,b)=>a.date.localeCompare(b.date)||(a.at||0)-(b.at||0));let run=total;
+  const ul=$('list');ul.textContent='';
+  for(const p of asc){run-=p.amount;const li=document.createElement('li');
+    const el=(t,x,c)=>{const e=document.createElement(t);e.textContent=x;if(c)e.className=c;return e};
+    const act=el('div','','act');
+    for(const [n,fn] of [['Edit',()=>startEdit(p)],['Delete',()=>del(p)]]){const b=el('button',n);b.type='button';b.setAttribute('aria-label',n+' payment of '+gbp(p.amount));b.onclick=fn;act.append(b)}
+    li.append(el('b',gbp(p.amount)),el('span',nice(p.date),'r'),el('span',p.note||''),el('span',gbp(Math.max(0,run))+' left','r'),act);ul.prepend(li)}
+  if(!asc.length){const li=document.createElement('li');li.textContent='No payments yet. Add your first one above.';ul.append(li)}
+  if(!monTouched&&asc.length)$('mon').value=(asc.at(-1).amount/100).toFixed(2);
+  $('plan').hidden=left<=0;if(!total&&$('tf').hidden)$('tf').hidden=false;plan();$('save').disabled=busy;
+}
+function plan(){
+  if(total===null||!pays)return;const left=total-sum(),m=pence($('mon').value);
+  if(!(m>0)){$('when').textContent='Enter a monthly amount to see the finish line.';return}
+  const n=Math.ceil(left/m),last=left-(n-1)*m,d=new Date();d.setDate(1);d.setMonth(d.getMonth()+n);
+  $('when').textContent=`${n} more payment${n>1?'s':''}, starting next month. Cleared in ${d.toLocaleDateString('en-GB',{month:'long',year:'numeric'})}${last!==m?`, with a last payment of ${gbp(last)}`:''}.`;
+}
+function reset(){edit=null;dayTouched=false;$('amt').value=$('note').value='';$('day').value=today();$('ft').textContent='Log a payment';$('save').textContent='Add payment';$('cancel').hidden=true}
+function editing(){$('ft').textContent='Edit payment';$('save').textContent='Save changes';$('cancel').hidden=false}
+function startEdit(p){edit=p.id;dayTouched=true;$('amt').value=(p.amount/100).toFixed(2);$('day').value=p.date;$('note').value=p.note||'';editing();say('');$('ft').scrollIntoView({block:'start'});$('amt').focus()}
+async function run(fn,ok){if(busy||!db)return false;busy=true;$('save').disabled=true;try{await fn();say(ok);return true}catch(e){say('That did not save. Your phone storage may be full or blocked.');return false}finally{busy=false;$('save').disabled=total===null||!pays}}
+async function del(p){if(await run(()=>db.doc('payments/'+p.id).delete(),'Payment of '+gbp(p.amount)+' deleted.')){gone=p;$('undo').hidden=false;if(edit===p.id)reset()}}
+const body=p=>({amount:p.amount,date:p.date,note:p.note||'',at:p.at||0});
+$('undo').onclick=async()=>{const p=gone;if(p&&await run(()=>db.doc('payments/'+p.id).set(body(p)),'Payment put back.')){gone=null;$('undo').hidden=true}};
+$('pf').onsubmit=async e=>{e.preventDefault();const a=pence($('amt').value);
+  if(!(a>0)){say('Enter an amount in pounds, like 50 or 50.25.');$('amt').focus();return}
+  if(!edit&&!dayTouched)$('day').value=today();
+  if(!$('day').value){say('Pick the date you paid.');return}
+  const old=pays.find(p=>p.id===edit),id=edit||'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  const rec={amount:a,date:$('day').value,note:$('note').value.trim(),at:old?.at||Date.now()};
+  if(await run(()=>db.doc('payments/'+id).set(rec),edit?'Changes saved.':gbp(a)+' payment added.')){reset();gone=null;$('undo').hidden=true}};
+$('cancel').onclick=()=>{reset();say('')};
+$('day').oninput=()=>{dayTouched=true};$('mon').oninput=()=>{monTouched=true;plan()};
+const showT=v=>{$('tf').hidden=!v};
+$('edTotal').onclick=()=>{if(total===null)return;showT($('tf').hidden);$('newWho').value=who;$('newTotal').value=total?(total/100).toFixed(2):''};
+$('tf').onsubmit=async e=>{e.preventDefault();const t=pence($('newTotal').value);if(!(t>0)){say('Enter the total in pounds.');return}if(await run(()=>db.doc('debt/f1').set({total:t,who:$('newWho').value.trim()}),'Details saved.'))showT(false)};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!dayTouched&&!edit)$('day').value=today()});
+async function start(s){
+  reset();
+  if(s?.v){for(const k in s.v)if($(k))$(k).value=s.v[k];edit=s.edit;dayTouched=s.dayTouched;monTouched=s.monTouched;if(edit)editing();if(!dayTouched)$('day').value=today();showT(s.t)}
+  const slow=setTimeout(()=>{$('state').textContent='Still loading. '},10000);
+  const bad=()=>{clearTimeout(slow);$('state').textContent='Could not load your payments. Storage may be blocked in this browser.'};
+  try{read();db=store}catch(e){}
+  if(!db)return bad();
+  const got=()=>{if(total!==null&&pays){clearTimeout(slow);draw()}};
+  db.doc('debt/f1').onSnapshot(d=>{total=d.exists?d.data().total:0;who=d.exists?d.data().who||'':'';got()},bad);
+  db.collection('payments').onSnapshot(q=>{pays=q.docs.map(d=>({...d.data(),id:d.id})).filter(p=>Number.isFinite(p.amount)&&typeof p.date==='string');got()},bad);
+}
+start();
+$('bk').onclick=async()=>{const f=new File([JSON.stringify({app:KEY,data:read()})],'f1-payback-backup.json',{type:'application/json'});
+  try{if(navigator.canShare?.({files:[f]})){await navigator.share({files:[f]});$('bmsg').textContent='Backup shared.';return}}catch(e){if(e.name==='AbortError')return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);$('bmsg').textContent='Backup file downloaded.'};
+$('rs').onclick=()=>$('file').click();
+$('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const b=JSON.parse(await f.text());if(b.app!==KEY||!b.data||!Number.isFinite(b.data['debt/f1']?.total))throw 0;
+  if(confirm('Replace everything in the app with this backup?')){write(b.data);showT(false);$('bmsg').textContent='Backup restored.'}}catch(x){$('bmsg').textContent='That is not an F1 payback backup.'}};
+navigator.storage?.persist?.();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+}
+</script></body></html>
