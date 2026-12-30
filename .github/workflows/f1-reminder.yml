@@ -1,0 +1,30 @@
+name: F1 payback reminder
+# Sends a phone notification on the last weekday of each month.
+# Needs one repository secret, F1_REMINDER: the setup code copied from the app.
+on:
+  schedule:
+    - cron: '17 9 26-31 * *'   # the script itself picks out the last weekday
+  workflow_dispatch:           # run by hand to send a test
+permissions:
+  contents: read
+  actions: write               # only to keep this schedule from being paused after 60 quiet days
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save --ignore-scripts --no-audit --no-fund --prefix .github web-push@3.6.7
+      - run: node .github/f1-reminder.mjs
+        env:
+          F1_REMINDER: ${{ secrets.F1_REMINDER }}
+          FORCE: ${{ github.event_name == 'workflow_dispatch' }}
+      - if: always()
+        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/f1-reminder.yml/enable"
+        env:
+          GH_TOKEN: ${{ github.token }}

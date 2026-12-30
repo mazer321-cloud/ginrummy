@@ -62,16 +62,23 @@ label input{display:block;width:100%;margin-top:4px;background:var(--field);colo
 </form><p id="msg" role="status"></p><button id="undo" type="button" hidden style="border:1px solid var(--line);font-weight:600">Undo delete</button></section>
 <style>
 ul{list-style:none;margin:0;padding:0}
-li{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:14px 0 6px;border-top:1px solid var(--line)}
-li b{font-size:20px;font-variant-numeric:tabular-nums}
-li span{color:var(--soft);font-size:15px;overflow-wrap:anywhere}
-li .r{text-align:right}
-li .act{grid-column:1/-1;margin-left:-12px}li button{font-size:15px;font-weight:600;color:var(--redink);min-height:44px}
+#list li{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:14px 0 6px;border-top:1px solid var(--line)}
+#list li b{font-size:20px;font-variant-numeric:tabular-nums}
+#list li span{color:var(--soft);font-size:15px;overflow-wrap:anywhere}
+#list li .r{text-align:right}
+#list li .act{grid-column:1/-1;margin-left:-12px}#list li button{font-size:15px;font-weight:600;color:var(--redink);min-height:44px}
 </style>
 <section><h2>Payments</h2><ul id="list"></ul></section>
 <section id="plan"><h2>When will it be cleared?</h2>
 <label>If I pay this much each month (£)<input id="mon" inputmode="decimal" autocomplete="off"></label>
 <p id="when" style="margin-top:10px;font-size:18px"></p></section>
+<section id="rem"><h2>Monthly reminder</h2><p id="rtxt" style="color:var(--soft)"></p>
+<button id="ron" type="button" class="go" style="margin-top:12px">Turn on reminders</button>
+<div id="rset" hidden><ol style="margin:12px 0;padding-left:22px"><li>Tap <b>Copy setup code</b>.</li><li>Tap <b>Open GitHub</b> and sign in.</li><li>In Name, type <b>F1_REMINDER</b>. In Secret, paste the code.</li><li>Tap <b>Add secret</b>.</li></ol>
+<div style="display:flex;gap:12px"><button id="rcopy" type="button" style="flex:1;background:var(--red);color:#fff;font-weight:600">Copy setup code</button><a href="https://github.com/mazer321-cloud/ginrummy/settings/secrets/actions/new" target="_blank" rel="noopener" style="flex:1;display:grid;place-items:center;border:1px solid var(--line);border-radius:8px;min-height:46px;color:inherit;font-weight:600;text-decoration:none">Open GitHub</a></div>
+<p style="color:var(--soft);font-size:15px;margin-top:8px">Treat the code like a password. Only paste it on that GitHub page.</p></div>
+<button id="roff" type="button" hidden style="border:1px solid var(--line);font-weight:600;margin-top:12px">Turn off reminders</button>
+<p id="rmsg" role="status" style="margin-top:8px;font-weight:600"></p></section>
 <section style="padding-bottom:calc(48px + env(safe-area-inset-bottom))"><h2>Backup</h2><p style="color:var(--soft)">Payments are stored only on this phone. Save a copy now and then.</p>
 <div style="display:flex;gap:12px;margin-top:12px"><button id="bk" type="button" style="flex:1;border:1px solid var(--line);font-weight:600">Save backup</button><button id="rs" type="button" style="flex:1;border:1px solid var(--line);font-weight:600">Restore</button></div><input id="file" type="file" accept="application/json,.json" aria-label="Backup file" hidden><p id="bmsg" role="status" style="margin-top:8px"></p></section>
 </main>
@@ -108,6 +115,7 @@ function draw(){
   $('state').textContent=!total?'Add who you owe and how much to start':left>0?'left to pay':left===0?'All paid off. Chequered flag!':'All paid, and '+gbp(-left)+' over';
   $('paid').textContent=gbp(paid);$('total').textContent=gbp(total);$('pct').textContent=Math.floor(f*100)+'%';
   $('lap').setAttribute('stroke-dasharray',f*100+' 200');
+  if(!VIEW)caches?.open('payback-state').then(c=>c.put('state',new Response(JSON.stringify({left,who,month:today().slice(0,7),pays:pays.map(p=>[p.amount,p.date])})))).catch(()=>{});
   const L=$('lap').getTotalLength(),pt=$('lap').getPointAtLength(L*f);$('car').setAttribute('cx',pt.x);$('car').setAttribute('cy',pt.y);
   const asc=[...pays].sort((a,b)=>a.date.localeCompare(b.date)||(a.at||0)-(b.at||0));let run=total;
   const ul=$('list');ul.textContent='';
@@ -147,7 +155,7 @@ $('edTotal').onclick=()=>{if(total===null)return;showT($('tf').hidden);$('newWho
 $('tf').onsubmit=async e=>{e.preventDefault();const t=pence($('newTotal').value);if(!(t>0)){say('Enter the total in pounds.');return}if(await run(()=>db.doc('debt/f1').set({total:t,who:$('newWho').value.trim()}),'Details saved.'))showT(false)};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!dayTouched&&!edit)$('day').value=today()});
 function view(){
-  for(const e of [$('pf').parentElement,$('bk').closest('section'),$('edTotal'),$('plan')])e.hidden=true;
+  for(const e of [$('pf').parentElement,$('bk').closest('section'),$('rem'),$('edTotal'),$('plan')])e.hidden=true;
   document.querySelector('link[rel=manifest]').remove();
   if(!shared){$('left').textContent='';$('state').textContent='This share link is incomplete. Ask for a new one.';return}
   total=shared.t;who=String(shared.w||'').slice(0,40);pays=shared.p.map(([amount,date],i)=>({id:'v'+i,amount,date,note:'',at:i}));draw();
@@ -179,5 +187,30 @@ $('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)r
   if(confirm('Replace everything in the app with this backup?')){write(b.data);showT(false);$('bmsg').textContent='Backup restored.'}}catch(x){$('bmsg').textContent='That is not an F1 payback backup.'}};
 if(!VIEW)navigator.storage?.persist?.();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+// Monthly reminder. The key pair is made on this phone; the setup code goes only into the repo's secret.
+const PK='f1-payback-push',b64=u=>btoa(String.fromCharCode(...new Uint8Array(u))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const pushOk='serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+const getCode=()=>{try{return localStorage.getItem(PK)}catch(e){return null}};
+async function remind(){
+  let sub=null,works=false;const code=getCode();
+  if(pushOk){try{sub=await (await navigator.serviceWorker.ready).pushManager.getSubscription();works=!!(await (await caches.open('payback-state')).match('works'))}catch(e){}}
+  const on=!!(sub&&code);
+  $('ron').hidden=on||!pushOk;$('roff').hidden=!on;$('rset').hidden=!on||works;
+  $('rtxt').textContent=!pushOk?'Open the app from its home screen icon to turn on reminders. iPhones need iOS 16.4 or later.':on?(works?'On. You get a notification on the last weekday of each month until it is paid off.':'One last step so the reminders can be sent:'):'Get a notification on the last weekday of each month until it is paid off.';
+}
+$('ron').onclick=async()=>{$('rmsg').textContent='';$('ron').disabled=true;
+  try{
+    if(await Notification.requestPermission()!=='granted'){$('rmsg').textContent='Notifications are blocked. Allow them for this app in your phone settings.';return}
+    const reg=await navigator.serviceWorker.ready,old=await reg.pushManager.getSubscription();if(old)await old.unsubscribe();
+    const kp=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']);
+    const pub=await crypto.subtle.exportKey('raw',kp.publicKey),jwk=await crypto.subtle.exportKey('jwk',kp.privateKey);
+    const sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:new Uint8Array(pub)});
+    await (await caches.open('payback-state')).delete('works');
+    localStorage.setItem(PK,b64(new TextEncoder().encode(JSON.stringify({s:sub.toJSON(),pub:b64(pub),key:jwk.d}))));
+  }catch(e){$('rmsg').textContent='Could not turn on reminders. Check you are online and try again.'}
+  finally{$('ron').disabled=false;remind()}};
+$('rcopy').onclick=async()=>{try{await navigator.clipboard.writeText(getCode());$('rmsg').textContent='Setup code copied.'}catch(e){$('rmsg').textContent='Could not copy. Try again.'}};
+$('roff').onclick=async()=>{try{await (await (await navigator.serviceWorker.ready).pushManager.getSubscription())?.unsubscribe();localStorage.removeItem(PK);$('rmsg').textContent='Reminders are off.'}catch(e){$('rmsg').textContent='Could not turn them off. Try again.'}remind()};
+if(!VIEW){remind();document.addEventListener('visibilitychange',()=>{if(!document.hidden)remind()})}
 }
 </script></body></html>
