@@ -38,6 +38,7 @@ svg{display:block;width:100%;height:auto;margin:14px 0 4px}
 <text id="pct" x="180" y="116" text-anchor="middle" fill="#fff" font-size="40" font-weight="800">0%</text>
 <text x="180" y="138" text-anchor="middle" fill="#fff" font-size="16">paid</text></svg>
 <div class="facts"><span><b id="paid">£–</b>paid so far</span><span><b id="total">£–</b>total owed</span><button id="edTotal" type="button">Edit details</button></div>
+<button id="share" type="button" hidden style="width:100%;margin-top:14px;background:#fff;color:#141416;font-weight:800">Share progress link</button><p id="smsg" role="status" style="font-weight:600"></p>
 <form id="tf" hidden novalidate><label style="color:#fff">Who do you owe?<input id="newWho" autocomplete="off" maxlength="40" style="background:#fff;color:#141416"></label><label style="color:#fff;margin-top:10px">Total owed (£)<input id="newTotal" inputmode="decimal" autocomplete="off" placeholder="0.00" style="background:#fff;color:#141416"></label><button class="go" style="background:#141416;margin-top:12px">Save details</button></form>
 </div></header>
 <style>
@@ -88,6 +89,13 @@ const snap=(o,k)=>({exists:k in o,id:k.split('/')[1],data:()=>o[k]});
 const store={doc:k=>({set:async v=>{const o=read();o[k]=v;write(o)},delete:async()=>{const o=read();delete o[k];write(o)},onSnapshot(c){const f=()=>c(snap(read(),k));subs.push(f);f()}}),
 collection:n=>({onSnapshot(c){const f=()=>{const o=read();c({docs:Object.keys(o).filter(k=>k.startsWith(n+'/')).map(k=>snap(o,k))})};subs.push(f);f()}})};
 addEventListener('storage',e=>{if(e.key===KEY)fire()});
+// A share link carries a read-only copy after the #, which browsers never send to the website.
+const enc=o=>btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const dec=t=>JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(t.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))));
+const isDay=d=>typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d);
+const VIEW=location.hash.startsWith('#v=');let shared=null;
+if(VIEW)try{const o=dec(location.hash.slice(3));if(Number.isSafeInteger(o.t)&&o.t>0&&isDay(o.d)&&Array.isArray(o.p)&&o.p.every(x=>Number.isSafeInteger(x[0])&&x[0]>0&&isDay(x[1])))shared=o}catch(e){}
+addEventListener('hashchange',()=>location.reload());
 let who='',db=null,total=null,pays=null,edit=null,gone=null,dayTouched=false,monTouched=false,busy=false;
 let sq='';for(let i=0;i<8;i++)sq+=`<rect x="${146+(i%2)*4}" y="${161+(i>>1)*5.5}" width="4" height="5.5" fill="${((i%2)+(i>>1))%2?'#fff':'#141416'}"/>`;$('flag').innerHTML=sq;
 const say=t=>{$('msg').textContent=t};
@@ -106,11 +114,11 @@ function draw(){
   for(const p of asc){run-=p.amount;const li=document.createElement('li');
     const el=(t,x,c)=>{const e=document.createElement(t);e.textContent=x;if(c)e.className=c;return e};
     const act=el('div','','act');
-    for(const [n,fn] of [['Edit',()=>startEdit(p)],['Delete',()=>del(p)]]){const b=el('button',n);b.type='button';b.setAttribute('aria-label',n+' payment of '+gbp(p.amount));b.onclick=fn;act.append(b)}
+    if(!VIEW)for(const [n,fn] of [['Edit',()=>startEdit(p)],['Delete',()=>del(p)]]){const b=el('button',n);b.type='button';b.setAttribute('aria-label',n+' payment of '+gbp(p.amount));b.onclick=fn;act.append(b)}
     li.append(el('b',gbp(p.amount)),el('span',nice(p.date),'r'),el('span',p.note||''),el('span',gbp(Math.max(0,run))+' left','r'),act);ul.prepend(li)}
   if(!asc.length){const li=document.createElement('li');li.textContent='No payments yet. Add your first one above.';ul.append(li)}
   if(!monTouched&&asc.length)$('mon').value=(asc.at(-1).amount/100).toFixed(2);
-  $('plan').hidden=left<=0;if(!total&&$('tf').hidden)$('tf').hidden=false;plan();$('save').disabled=busy;
+  $('share').hidden=VIEW||!total;$('plan').hidden=VIEW||left<=0;if(!VIEW&&!total&&$('tf').hidden)$('tf').hidden=false;plan();$('save').disabled=busy;
 }
 function plan(){
   if(total===null||!pays)return;const left=total-sum(),m=pence($('mon').value);
@@ -138,7 +146,15 @@ const showT=v=>{$('tf').hidden=!v};
 $('edTotal').onclick=()=>{if(total===null)return;showT($('tf').hidden);$('newWho').value=who;$('newTotal').value=total?(total/100).toFixed(2):''};
 $('tf').onsubmit=async e=>{e.preventDefault();const t=pence($('newTotal').value);if(!(t>0)){say('Enter the total in pounds.');return}if(await run(()=>db.doc('debt/f1').set({total:t,who:$('newWho').value.trim()}),'Details saved.'))showT(false)};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!dayTouched&&!edit)$('day').value=today()});
+function view(){
+  for(const e of [$('pf').parentElement,$('bk').closest('section'),$('edTotal'),$('plan')])e.hidden=true;
+  document.querySelector('link[rel=manifest]').remove();
+  if(!shared){$('left').textContent='';$('state').textContent='This share link is incomplete. Ask for a new one.';return}
+  total=shared.t;who=String(shared.w||'').slice(0,40);pays=shared.p.map(([amount,date],i)=>({id:'v'+i,amount,date,note:'',at:i}));draw();
+  $('state').textContent+=', as of '+nice(shared.d);$('smsg').textContent='View only';$('smsg').style.marginTop='10px';
+}
 async function start(s){
+  if(VIEW)return view();
   reset();
   if(s?.v){for(const k in s.v)if($(k))$(k).value=s.v[k];edit=s.edit;dayTouched=s.dayTouched;monTouched=s.monTouched;if(edit)editing();if(!dayTouched)$('day').value=today();showT(s.t)}
   const slow=setTimeout(()=>{$('state').textContent='Still loading. '},10000);
@@ -150,13 +166,18 @@ async function start(s){
   db.collection('payments').onSnapshot(q=>{pays=q.docs.map(d=>({...d.data(),id:d.id})).filter(p=>Number.isFinite(p.amount)&&typeof p.date==='string');got()},bad);
 }
 start();
+$('share').onclick=async()=>{
+  const p=[...pays].sort((a,b)=>a.date.localeCompare(b.date)||(a.at||0)-(b.at||0)).map(x=>[x.amount,x.date]);
+  const url=location.href.split('#')[0].split('?')[0]+'#v='+enc({w:who,t:total,p,d:today()});
+  try{if(navigator.share){await navigator.share({title:'F1 payback',url});return}}catch(e){if(e.name==='AbortError')return}
+  try{await navigator.clipboard.writeText(url);$('smsg').textContent='Link copied.'}catch(e){$('smsg').textContent='Could not share the link. Try again.'}};
 $('bk').onclick=async()=>{const f=new File([JSON.stringify({app:KEY,data:read()})],'f1-payback-backup.json',{type:'application/json'});
   try{if(navigator.canShare?.({files:[f]})){await navigator.share({files:[f]});$('bmsg').textContent='Backup shared.';return}}catch(e){if(e.name==='AbortError')return}
   const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);$('bmsg').textContent='Backup file downloaded.'};
 $('rs').onclick=()=>$('file').click();
 $('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const b=JSON.parse(await f.text());if(b.app!==KEY||!b.data||!Number.isFinite(b.data['debt/f1']?.total))throw 0;
   if(confirm('Replace everything in the app with this backup?')){write(b.data);showT(false);$('bmsg').textContent='Backup restored.'}}catch(x){$('bmsg').textContent='That is not an F1 payback backup.'}};
-navigator.storage?.persist?.();
+if(!VIEW)navigator.storage?.persist?.();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 }
 </script></body></html>
